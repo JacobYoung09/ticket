@@ -84,6 +84,14 @@
   .badge-price { flex: none; }
   .badge [contenteditable="true"]:hover { box-shadow: 0 0 0 1px rgba(255,255,255,0.6); }
 
+  /* Ticket-only view: hide the controls and stretch the ticket to the screen */
+  body.ticket-only { background: var(--page); }
+  body.ticket-only .controls { display: none; }
+  body.ticket-only .wrap { max-width: none; }
+  body.ticket-only .phone { min-height: 100vh; min-height: 100dvh; }
+  body.ticket-only .qr { width: min(62vw, 34vh); height: min(62vw, 34vh); width: min(62vw, 34dvh); height: min(62vw, 34dvh); }
+  body.ticket-only .ticket { gap: 18px; }
+
   .phone {
     min-height: 100vh;
     background: var(--page);
@@ -223,7 +231,6 @@
         <button type="button" id="tilt-btn">Enable tilt</button>
         <label><input type="checkbox" id="tilt-rev"> Reverse direction</label>
       </div>
-      <p class="tilt-msg" id="fs-msg" aria-live="polite" hidden></p>
       <p class="tilt-msg" id="tilt-msg" aria-live="polite">Tilt your phone left or right to tilt the green bar.</p>
     </section>
 
@@ -232,7 +239,7 @@
       <header class="topbar">
         <div class="icon-btn" aria-hidden="true"></div>
         <h1 data-edit>Your Ticket</h1>
-        <button type="button" class="icon-btn" id="fs-btn" aria-label="Full screen">
+        <button type="button" class="icon-btn" id="fs-btn" aria-label="Show ticket only" aria-pressed="false">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
         </button>
       </header>
@@ -463,24 +470,39 @@
     setInterval(tick, 1000);
   })();
 
-  // Cross in a circle: go full screen (tap again to leave)
+  // Cross in a circle: show only the ticket, stretched to the screen (tap again to go back)
   (function () {
     var btn = document.getElementById('fs-btn');
-    var msg = document.getElementById('fs-msg');
     var el = document.documentElement;
+    var on = false, usedFullscreen = false;
     function isFull() { return document.fullscreenElement || document.webkitFullscreenElement; }
+    function setView(next) {
+      on = next;
+      document.body.classList.toggle('ticket-only', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', on ? 'Back to editor' : 'Show ticket only');
+      window.scrollTo(0, 0);
+    }
     btn.addEventListener('click', function () {
-      msg.hidden = true;
-      if (isFull()) {
-        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      } else if (el.requestFullscreen || el.webkitRequestFullscreen) {
-        var p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
-        if (p && p.catch) p.catch(function () { msg.textContent = 'Full screen was blocked by the browser.'; msg.hidden = false; });
+      if (!on) {
+        setView(true);
+        // Also hide the browser bars where the browser allows it (not iPhone Safari)
+        var req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          var p = req.call(el);
+          usedFullscreen = true;
+          if (p && p.catch) p.catch(function () { usedFullscreen = false; });
+        }
       } else {
-        msg.textContent = 'This browser cannot go full screen. On iPhone, use Share > Add to Home Screen, then open it from there.';
-        msg.hidden = false;
+        setView(false);
+        if (isFull()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+        usedFullscreen = false;
       }
     });
+    // If the person leaves full screen with the browser's own gesture, leave the ticket view too
+    function onFsChange() { if (on && usedFullscreen && !isFull()) { setView(false); usedFullscreen = false; } }
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
   })();
 </script>
 </body>
