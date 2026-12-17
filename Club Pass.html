@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Your ticket</title>
+<meta name="claude:search" content="A club pass ticket screen with a name tab, price, QR placeholder, a colour bar that cycles between the time and a word with floating bubbles, and a ticket-only full screen view. Edits are saved on your device and an admin can set the default for everyone. Looks like a digital pass or membership card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&display=swap">
+<style>
+  :root {
+    --header: #0f3a47;
+    --page: #006bb6;
+    --badge: #006bb6;
+    --card: #ffffff;
+    --text: #12303a;
+    --muted: #3c5964;
+    --line: #d5dde0;
+    --accent: #1f8f6a;
+    --link: #1f6f55;
+    --band: #3fd49b;
+    --band-text: #06261d;
+    --pill: #eef2f3;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: #cfd9dd;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text);
+  }
+
+  .wrap { width: 100%; max-width: 390px; margin: 0 auto; }
+
+  /* Editor controls */
+  .controls {
+    background: #fff;
+    padding: 12px 14px;
+    border-bottom: 1px solid #b9c7cc;
+    font-size: 13px;
+  }
+  .controls p { margin: 0 0 10px; color: var(--muted); line-height: 1.4; }
+  .control-grid { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; }
+  .control-grid label { font-weight: 600; }
+  .control-grid input[type="color"] {
+    width: 44px; height: 32px; padding: 0; border: 1px solid #8aa0a8; border-radius: 4px; background: #fff; cursor: pointer;
+  }
+
+  .cycle-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-weight: 600; }
+  .cycle-row input { width: 18px; height: 18px; }
+
+  .tilt-row { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+  .tilt-row label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .tilt-row input { width: 18px; height: 18px; }
+  #tilt-btn {
+    min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px;
+    background: var(--header); color: #fff; font: 600 14px inherit; font-family: inherit; cursor: pointer;
+  }
+  .tilt-msg { margin: 8px 0 0 !important; }
+  .band { transition: transform 0.12s linear; transform-origin: center; }
+  @media (prefers-reduced-motion: reduce) { .band { transition: none; } }
+
+  .field-grid { display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; align-items: center; margin-top: 12px; }
+  .field-grid label { font-weight: 600; }
+  .field-grid input {
+    min-height: 36px; padding: 0 10px; border: 1px solid #8aa0a8; border-radius: 4px;
+    font: 14px inherit; font-family: inherit; color: var(--text); width: 100%;
+  }
+
+  /* Name badge in the corner */
+  .badge {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--badge); color: #fff;
+    border-radius: 0 16px 16px 0; padding: 9px 18px 9px 28px;
+    position: absolute; top: 36px; left: 0; right: 34px;   /* flush left, gap on the right */
+    z-index: 2;
+    font-size: 16px; font-weight: 700;
+  }
+  .badge svg { flex: none; }
+  .badge-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .badge-price { flex: none; }
+  .badge [contenteditable="true"]:hover { box-shadow: 0 0 0 1px rgba(255,255,255,0.6); }
+
+  /* Ticket-only view: hide the controls and stretch the ticket to the screen */
+  body.ticket-only { background: var(--page); }
+  body.ticket-only .controls { display: none; }
+  body.ticket-only .wrap { max-width: none; }
+  body.ticket-only .phone { min-height: 100vh; min-height: 100dvh; }
+  body.ticket-only .qr { width: min(62vw, 34vh); height: min(62vw, 34vh); width: min(62vw, 34dvh); height: min(62vw, 34dvh); }
+  body.ticket-only .ticket { gap: 18px; }
+
+  .admin-bar { background: #fff4d6; border: 1px solid #d9b45a; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
+  .admin-bar p { margin: 0 0 8px; }
+  .btn { min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: #0f3a47; color: #fff; font: 600 14px inherit; font-family: inherit; cursor: pointer; }
+  .btn.alt { background: #fff; color: #0f3a47; border: 1px solid #0f3a47; }
+
+  .phone {
+    min-height: 100vh;
+    background: var(--page);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Editable text */
+  [contenteditable="true"] { outline: none; cursor: text; border-radius: 2px; }
+  [contenteditable="true"]:hover { box-shadow: 0 0 0 1px rgba(15, 58, 71, 0.35); }
+  [contenteditable="true"]:focus { box-shadow: 0 0 0 2px #1f8f6a; }
+  .topbar [contenteditable="true"]:hover { box-shadow: 0 0 0 1px rgba(255,255,255,0.6); }
+
+  /* Top bar */
+  .topbar {
+    height: 56px;
+    background: var(--header);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+  }
+  .topbar h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  .icon-btn {
+    width: 44px; height: 44px;
+    border: 0; background: transparent; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+
+  /* Ticket card */
+  .content { flex: 1; padding: 14px 14px 18px; display: flex; flex-direction: column; position: relative; }
+  .ticket {
+    flex: 1;
+    background: var(--card);
+    border-radius: 6px;
+    padding: 80px 18px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .qr { width: 200px; height: 200px; margin: 0 auto; padding: 6px; background: #fff; border: 1px solid var(--line); }
+  .qr svg { width: 100%; height: 100%; display: block; }
+
+  .ticket-name { text-align: center; font-size: 24px; font-weight: 700; color: var(--header); margin: 0; }
+
+  .price-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 17px; font-weight: 600;
+    padding-bottom: 12px; border-bottom: 1px solid var(--line);
+  }
+
+  .valid { text-align: center; font-size: 14px; color: var(--muted); margin: 0; }
+
+  .band {
+    background: var(--band);
+    color: var(--band-text);
+    border-radius: 0;
+    margin: 0 -18px;            /* reach the edges of the white box */
+    padding: 6px 12px 8px;
+    text-align: center;
+  }
+  .clock {
+    display: grid;
+    font-family: 'Montserrat', 'Avenir Next', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 44px; font-weight: 600; letter-spacing: 1px; line-height: 1.1;
+    min-height: 1.1em;
+  }
+  .slot {
+    grid-area: 1 / 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1.4s ease-in-out;
+    overflow-wrap: anywhere;
+  }
+  .slot.is-on { opacity: 1; pointer-events: auto; }
+  /* When cycling is off, show both so each can be edited */
+  .clock.show-both { gap: 6px; }
+  .clock.show-both .slot { grid-area: auto; opacity: 1; pointer-events: auto; }
+  @media (prefers-reduced-motion: reduce) { .slot { transition: none; } }
+
+
+  /* Soft bubbles drifting around inside the green bar */
+  .band { position: relative; overflow: hidden; }
+  .band .clock { position: relative; z-index: 1; }
+  .bubbles { position: absolute; inset: 0; pointer-events: none; }
+  .bubbles i {
+    position: absolute; left: 0; top: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.55);
+    will-change: transform;
+  }
+
+  .expires { font-size: 14px; font-weight: 600; color: var(--muted); text-align: center; margin: 0; }
+
+  .reference {
+    background: var(--pill); border-radius: 16px; padding: 9px 12px;
+    text-align: center; font-size: 12px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+
+  .more {
+    margin-top: auto; min-height: 44px;
+    color: var(--link); font-size: 15px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+
+  @media print { .controls { display: none; } }
+</style>
+</head>
+<body>
+  <div class="wrap">
+
+    <section class="controls" aria-label="Design controls">
+      <div class="admin-bar" id="admin-bar" hidden>
+        <p><strong>Admin.</strong> Change the ticket below, then publish it as the default for everyone. People who changed their own copy will get your new default, and can then change it again.</p>
+        <div class="tilt-row">
+          <button type="button" class="btn" id="admin-publish">Publish as default for everyone</button>
+          <button type="button" class="btn alt" id="admin-clear">Remove the default</button>
+        </div>
+        <p class="tilt-msg" id="admin-msg" aria-live="polite"></p>
+      </div>
+      <p>Click any text on the ticket to edit it. Use the colour pickers to change the bars.</p>
+      <div class="control-grid">
+        <label for="c-header">Top bar colour</label>
+        <input type="color" id="c-header" value="#0f3a47">
+        <label for="c-band">Green bar colour</label>
+        <input type="color" id="c-band" value="#3fd49b">
+        <label for="c-bandtext">Green bar text colour</label>
+        <input type="color" id="c-bandtext" value="#06261d">
+      </div>
+      <div class="field-grid">
+        <label for="in-name">Member name</label>
+        <input type="text" id="in-name" value="[Member name]">
+        <label for="in-price">Price</label>
+        <input type="text" id="in-price" value="£[Price]">
+        <label for="in-title">Pass title</label>
+        <input type="text" id="in-title" value="Club Pass">
+      </div>
+      <label class="cycle-row"><input type="checkbox" id="cycle" checked> Cycle between the time and the word</label>
+      <label class="cycle-row"><input type="checkbox" id="real-time" checked> Show the real time</label>
+      <div class="tilt-row">
+        <button type="button" id="tilt-btn">Enable tilt</button>
+        <label><input type="checkbox" id="tilt-rev"> Reverse direction</label>
+      </div>
+      <div class="tilt-row"><button type="button" class="btn alt" id="reset-btn">Reset my changes</button></div>
+      <p class="tilt-msg" id="tilt-msg" aria-live="polite">Tilt your phone left or right to tilt the green bar.</p>
+    </section>
+
+    <main class="phone">
+
+      <header class="topbar">
+        <div class="icon-btn" aria-hidden="true"></div>
+        <h1 data-edit>Your Ticket</h1>
+        <button type="button" class="icon-btn" id="fs-btn" aria-label="Show ticket only" aria-pressed="false">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
+        </button>
+      </header>
+
+      <section class="content">
+      <div class="badge">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+        <span class="badge-name" id="b-name" data-edit>[Member name]</span>
+        <span class="badge-price" id="b-price" data-edit>£[Price]</span>
+      </div>
+
+        <article class="ticket">
+
+          <!-- Generic placeholder QR (decorative, not scannable). Drawn by the script below. -->
+          <div class="qr" id="qr" role="img" aria-label="Placeholder QR code"></div>
+
+          <h2 class="ticket-name" id="t-title" data-edit>Club Pass</h2>
+
+          <div class="price-row"><span data-edit>1 Adult</span><span data-edit>£[Price]</span></div>
+
+          <p class="valid" data-edit>Valid from: [00:00, 1 January 2027]</p>
+
+          <div class="band">
+            <div class="bubbles" aria-hidden="true"></div>
+            <div class="clock" id="clock">
+              <span class="slot is-on" id="slot-time" data-edit>12:45</span>
+              <span class="slot" id="slot-word" data-edit>Rainbow</span>
+            </div>
+          </div>
+
+          <p class="expires" data-edit>Ticket expires in &nbsp; 15h : 14m : 10s</p>
+
+          <div class="reference" data-edit>[Ticket reference number]</div>
+
+          <div class="more"><span data-edit>More details</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </div>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+<script>
+  // Make text editable
+  document.querySelectorAll('[data-edit]').forEach(function (el) {
+    el.contentEditable = 'true';
+    el.spellcheck = false;
+    // Keep Enter from adding new lines/blocks
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+    });
+  });
+
+  // Colour pickers
+  var root = document.documentElement;
+  function bind(id, prop) {
+    document.getElementById(id).addEventListener('input', function (e) {
+      root.style.setProperty(prop, e.target.value);
+    });
+  }
+  bind('c-header', '--header');
+  bind('c-band', '--band');
+  bind('c-bandtext', '--band-text');
+
+  // Generic placeholder QR (decorative, not scannable): 57x57 grid with finder,
+  // alignment and timing patterns plus a dense pseudo-random fill
+  (function () {
+    var N = 57, seed = 11, grid = [], path = '';
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    var x, y;
+    for (y = 0; y < N; y++) { grid[y] = []; for (x = 0; x < N; x++) grid[y][x] = null; }
+
+    function finder(ox, oy) {
+      for (var j = -1; j <= 7; j++) for (var i = -1; i <= 7; i++) {
+        var gx = ox + i, gy = oy + j;
+        if (gx < 0 || gy < 0 || gx >= N || gy >= N) continue;
+        var inside = i >= 0 && i <= 6 && j >= 0 && j <= 6;
+        var ring = i === 0 || i === 6 || j === 0 || j === 6;
+        var core = i >= 2 && i <= 4 && j >= 2 && j <= 4;
+        grid[gy][gx] = inside && (ring || core) ? 1 : 0;
+      }
+    }
+    finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
+
+    // Timing patterns
+    for (var t = 8; t < N - 8; t++) { grid[6][t] = t % 2 === 0 ? 1 : 0; grid[t][6] = t % 2 === 0 ? 1 : 0; }
+
+    // Alignment patterns
+    var pos = [6, 28, 50];
+    pos.forEach(function (cy) { pos.forEach(function (cx) {
+      if ((cx === 6 && cy === 6) || (cx === 6 && cy === 50) || (cx === 50 && cy === 6)) return;
+      for (var j = -2; j <= 2; j++) for (var i = -2; i <= 2; i++) {
+        var edge = Math.max(Math.abs(i), Math.abs(j)) === 2;
+        grid[cy + j][cx + i] = edge || (i === 0 && j === 0) ? 1 : 0;
+      }
+    }); });
+
+    // Data area
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+      if (grid[y][x] === null) grid[y][x] = rnd() > 0.5 ? 1 : 0;
+    }
+
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+      if (grid[y][x]) path += 'M' + x + ' ' + y + 'h1v1h-1z';
+    }
+    document.getElementById('qr').innerHTML =
+      '<svg viewBox="0 0 ' + N + ' ' + N + '" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<path d="' + path + '" fill="#000"/></svg>';
+  })();
+
+  // Cycle the green bar between the time and the word
+  (function () {
+    var clock = document.getElementById('clock');
+    var time = document.getElementById('slot-time');
+    var word = document.getElementById('slot-word');
+    var box = document.getElementById('cycle');
+    var timer = null;
+    function swap() {
+      var timeOn = time.classList.contains('is-on');
+      time.classList.toggle('is-on', !timeOn);
+      word.classList.toggle('is-on', timeOn);
+    }
+    function paused() { return clock.contains(document.activeElement) || clock.matches(':hover'); }
+    function start() {
+      clock.classList.remove('show-both');
+      time.classList.add('is-on'); word.classList.remove('is-on');
+      timer = setInterval(function () { if (!paused()) swap(); }, 3000);
+    }
+    function stop() { clearInterval(timer); clock.classList.add('show-both'); }
+    box.addEventListener('change', function () { box.checked ? start() : stop(); });
+    start();
+  })();
+
+  // Bubbles: each one drifts to random spots in the bar, in random directions
+  (function () {
+    var box = document.querySelector('.bubbles');
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function r(lo, hi) { return lo + Math.random() * (hi - lo); }
+    function spot(size) {
+      return { x: r(-size / 2, box.clientWidth - size / 2), y: r(-size / 2, box.clientHeight - size / 2) };
+    }
+    function move(el, size, from) {
+      var to = spot(size);
+      var anim = el.animate(
+        [{ transform: 'translate(' + from.x + 'px,' + from.y + 'px)' },
+         { transform: 'translate(' + to.x + 'px,' + to.y + 'px)' }],
+        { duration: r(3500, 8000), easing: 'ease-in-out', fill: 'forwards' }
+      );
+      anim.onfinish = function () { move(el, size, to); };
+    }
+    for (var n = 0; n < 8; n++) {
+      var H = box.clientHeight || 78;
+      // First three are as tall as the bar (or a little taller); the rest are smaller
+      var size = n < 3 ? r(0.9, 1.2) * H : r(14, 0.6 * H);
+      var el = document.createElement('i');
+      el.style.width = el.style.height = size + 'px';
+      el.style.opacity = r(0.75, 1).toFixed(2);
+      box.appendChild(el);
+      var start = spot(size);
+      if (still) { el.style.transform = 'translate(' + start.x + 'px,' + start.y + 'px)'; }
+      else { move(el, size, start); }
+    }
+  })();
+
+  // Tilt the green bar when the phone is tilted left or right
+  (function () {
+    var band = document.querySelector('.band');
+    var btn = document.getElementById('tilt-btn');
+    var msg = document.getElementById('tilt-msg');
+    var rev = document.getElementById('tilt-rev');
+
+    function onTilt(e) {
+      var g = e.gamma;                       // left/right tilt in degrees
+      if (g === null || g === undefined) return;
+      if (Math.abs(g) < 2) g = 0;            // flat means straight
+      var angle = Math.max(-45, Math.min(45, g));   // follows your tilt, up to 45 degrees
+      if (rev.checked) angle = -angle;
+      band.style.transform = 'rotate(' + angle.toFixed(1) + 'deg)';
+    }
+    function listen() {
+      window.addEventListener('deviceorientation', onTilt);
+      btn.hidden = true;
+      msg.textContent = 'Tilt is on. Hold your phone upright and tilt it left or right.';
+    }
+
+    if (!('DeviceOrientationEvent' in window)) {
+      btn.hidden = true;
+      msg.textContent = 'Tilt is not supported on this device or browser.';
+    } else if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      // iPhone and iPad: needs a tap and permission
+      btn.addEventListener('click', function () {
+        DeviceOrientationEvent.requestPermission().then(function (result) {
+          if (result === 'granted') { listen(); }
+          else { msg.textContent = 'Motion access was denied. Allow it in your browser settings and try again.'; }
+        }).catch(function () {
+          msg.textContent = 'Could not turn on tilt. The page may need to be opened over HTTPS.';
+        });
+      });
+    } else {
+      listen();                              // Android and others: no prompt needed
+    }
+  })();
+
+  // Name, price and title: inputs in the panel and text on the ticket stay in sync
+  (function () {
+    [['in-name', 'b-name'], ['in-price', 'b-price'], ['in-title', 't-title']].forEach(function (pair) {
+      var input = document.getElementById(pair[0]);
+      var target = document.getElementById(pair[1]);
+      input.addEventListener('input', function () { target.textContent = input.value; });
+      target.addEventListener('input', function () { input.value = target.textContent; });
+    });
+  })();
+
+  // Show the real time (hours:minutes) in the green bar
+  (function () {
+    var time = document.getElementById('slot-time');
+    var box = document.getElementById('real-time');
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function tick() {
+      if (!box.checked || document.activeElement === time) return;   // leave it alone while you type
+      var d = new Date();
+      var text = pad(d.getHours()) + ':' + pad(d.getMinutes());
+      if (time.textContent !== text) time.textContent = text;
+    }
+    box.addEventListener('change', tick);
+    tick();
+    setInterval(tick, 1000);
+  })();
+
+  // Cross in a circle: show only the ticket, stretched to the screen (tap again to go back)
+  (function () {
+    var btn = document.getElementById('fs-btn');
+    var el = document.documentElement;
+    var on = false, usedFullscreen = false;
+    function isFull() { return document.fullscreenElement || document.webkitFullscreenElement; }
+    function setView(next) {
+      on = next;
+      document.body.classList.toggle('ticket-only', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', on ? 'Back to editor' : 'Show ticket only');
+      window.scrollTo(0, 0);
+    }
+    btn.addEventListener('click', function () {
+      if (!on) {
+        setView(true);
+        // Also hide the browser bars where the browser allows it (not iPhone Safari)
+        var req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          var p = req.call(el);
+          usedFullscreen = true;
+          if (p && p.catch) p.catch(function () { usedFullscreen = false; });
+        }
+      } else {
+        setView(false);
+        if (isFull()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+        usedFullscreen = false;
+      }
+    });
+    // If the person leaves full screen with the browser's own gesture, leave the ticket view too
+    function onFsChange() { if (on && usedFullscreen && !isFull()) { setView(false); usedFullscreen = false; } }
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+  })();
+
+  // Saving on this device, plus a default for everyone set by the owner
+  (function () {
+    var KEY = 'ticket-state-v1';
+    var edits = [].slice.call(document.querySelectorAll('[data-edit]'));
+    var timeEl = document.getElementById('slot-time');
+    var pickers = { 'c-header': '--header', 'c-band': '--band', 'c-bandtext': '--band-text' };
+    var checks = ['cycle', 'real-time', 'tilt-rev'];
+    var pairs = [['in-name', 'b-name'], ['in-price', 'b-price'], ['in-title', 't-title']];
+    var baseRev = 0, globalState = null, globalRev = 0, timer = null;
+
+    function collect() {
+      var st = { texts: {}, colors: {}, checks: {} };
+      var live = document.getElementById('real-time').checked;
+      edits.forEach(function (el, i) { if (el === timeEl && live) return; st.texts[i] = el.textContent; });
+      Object.keys(pickers).forEach(function (id) { st.colors[id] = document.getElementById(id).value; });
+      checks.forEach(function (id) { st.checks[id] = document.getElementById(id).checked; });
+      return st;
+    }
+    function apply(st) {
+      Object.keys(st.texts || {}).forEach(function (i) { if (edits[i]) edits[i].textContent = st.texts[i]; });
+      pairs.forEach(function (p) { document.getElementById(p[0]).value = document.getElementById(p[1]).textContent; });
+      Object.keys(st.colors || {}).forEach(function (id) {
+        var inp = document.getElementById(id);
+        if (!inp) return;
+        inp.value = st.colors[id];
+        document.documentElement.style.setProperty(pickers[id], st.colors[id]);
+      });
+      Object.keys(st.checks || {}).forEach(function (id) {
+        var c = document.getElementById(id);
+        if (c && c.checked !== st.checks[id]) { c.checked = st.checks[id]; c.dispatchEvent(new Event('change')); }
+      });
+    }
+    function save() {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        try { localStorage.setItem(KEY, JSON.stringify({ baseRev: baseRev, state: collect() })); } catch (e) {}
+      }, 400);
+    }
+
+    var builtin = collect();
+    try {
+      var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (saved && saved.state) { apply(saved.state); baseRev = saved.baseRev || 0; }
+    } catch (e) {}
+    document.addEventListener('input', save);
+    document.addEventListener('change', save);
+
+    document.getElementById('reset-btn').addEventListener('click', function () {
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      apply(globalState || builtin);
+      baseRev = globalRev;
+    });
+
+    // Default for everyone: a shared document only the owner can write
+    if (!window.claude || !window.claude.use) return;
+    (async function () {
+      var db = await window.claude.use('db');
+      if (!db) return;
+      var ref = db.doc('config/global');
+      try {
+        var snap = await ref.get();
+        if (snap.exists) {
+          var d = snap.data();
+          globalState = d.state; globalRev = d.rev || 0;
+          if (globalRev > baseRev) { apply(globalState); baseRev = globalRev; save(); }
+        }
+      } catch (e) {}
+
+      var user = await window.claude.use('user');
+      var owner = user ? await user.isOwner() : false;
+      if (location.hash !== '#admin' || !owner) return;
+      var bar = document.getElementById('admin-bar');
+      var msg = document.getElementById('admin-msg');
+      bar.hidden = false;
+      document.getElementById('admin-publish').addEventListener('click', async function () {
+        try {
+          var rev = Date.now(), st = collect();
+          await ref.set({ state: st, rev: rev });
+          globalState = st; globalRev = rev; baseRev = rev; save();
+          msg.textContent = 'Published. Everyone will get this version.';
+        } catch (e) { msg.textContent = 'Could not publish. Only the owner can do this.'; }
+      });
+      document.getElementById('admin-clear').addEventListener('click', async function () {
+        try {
+          await ref.delete();
+          globalState = null; globalRev = 0;
+          msg.textContent = 'Default removed. People keep their own saved changes.';
+        } catch (e) { msg.textContent = 'Could not remove it. Only the owner can do this.'; }
+      });
+    })();
+  })();
+</script>
+</body>
+</html>
